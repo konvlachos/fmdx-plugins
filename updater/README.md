@@ -15,7 +15,7 @@ You only press **Y** once to confirm the folder. If anything is not right, it st
 Press the **Windows key**, type **cmd**, press **Enter**, and paste this **one line**:
 
 ```
-curl -Ls -o "%TEMP%\fmdx-update.bat" https://raw.githubusercontent.com/konsvlac1/fmdx-plugins/main/updater/update-fm-dx-windows.bat && "%TEMP%\fmdx-update.bat"
+curl -Ls -o "%TEMP%\fmdx-update.bat" https://raw.githubusercontent.com/konvlachos/fmdx-plugins/main/updater/update-fm-dx-windows.bat && "%TEMP%\fmdx-update.bat"
 ```
 
 That is it. (If it can't find your folder, run `set FMDX_DIR=C:\path\to\fm-dx-webserver` first, then paste the line again.)
@@ -25,13 +25,13 @@ That is it. (If it can't find your folder, run `set FMDX_DIR=C:\path\to\fm-dx-we
 Paste this **one line** in a terminal:
 
 ```
-curl -Ls https://raw.githubusercontent.com/konsvlac1/fmdx-plugins/main/updater/update-fm-dx-linux.sh | bash
+curl -Ls https://raw.githubusercontent.com/konvlachos/fmdx-plugins/main/updater/update-fm-dx-linux.sh | bash
 ```
 
 For a specific folder, or to skip all questions, add arguments:
 
 ```
-curl -Ls https://raw.githubusercontent.com/konsvlac1/fmdx-plugins/main/updater/update-fm-dx-linux.sh | bash -s -- -y /home/pi/fm-dx-webserver
+curl -Ls https://raw.githubusercontent.com/konvlachos/fmdx-plugins/main/updater/update-fm-dx-linux.sh | bash -s -- -y /home/pi/fm-dx-webserver
 ```
 
 ---

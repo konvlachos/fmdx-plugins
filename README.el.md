@@ -29,14 +29,14 @@
 2. Αντιγράψτε και επικολλήστε τις παρακάτω γραμμές. Αλλάξτε το `/home/pi/fm-dx-webserver` με τον φάκελο όπου είναι το δικό σας FM-DX.
 ```
 cd ~
-wget -O konvlachos-plugins.zip https://github.com/konsvlac1/fmdx-plugins/archive/refs/heads/main.zip && unzip -o konvlachos-plugins.zip
+wget -O konvlachos-plugins.zip https://github.com/konvlachos/fmdx-plugins/archive/refs/heads/main.zip && unzip -o konvlachos-plugins.zip
 sudo node fmdx-plugins-main/install.js /home/pi/fm-dx-webserver
 ```
 3. Αν σας ζητήσει κωδικό, γράψτε τον κωδικό του Raspberry Pi και πατήστε **Enter** (δεν φαίνεται όσο γράφετε, είναι φυσιολογικό).
 
 ### Windows
 
-1. Κατεβάστε το αρχείο: https://github.com/konsvlac1/fmdx-plugins/archive/refs/heads/main.zip
+1. Κατεβάστε το αρχείο: https://github.com/konvlachos/fmdx-plugins/archive/refs/heads/main.zip
 2. Στις **Λήψεις** (Downloads), κάντε δεξί κλικ στο αρχείο ZIP → **Εξαγωγή όλων…** → **Εξαγωγή**.
 3. Πατήστε το **πλήκτρο Windows**, γράψτε **cmd** και πατήστε **Enter**.
 4. Στο μαύρο παράθυρο, γράψτε την παρακάτω γραμμή (αλλάξτε το `C:\fm-dx-webserver` με τον φάκελο του δικού σας FM-DX) και πατήστε **Enter**:
@@ -82,7 +82,7 @@ sudo node fmdx-plugins-main/install.js /home/pi/fm-dx-webserver ChatFilter
 Μετά, στο **Setup → Plugins** τσεκάρετε μόνο αυτό το πρόσθετο, πατήστε **Save** και κάντε επανεκκίνηση του FM-DX.
 Για δύο ή περισσότερα, γράψτε τα ονόματα με κενό ανάμεσα (π.χ. `StationLog ChatFilter`).
 
-*Το Scan Guard είναι ξεχωριστή λήψη: δείτε το [fmdx-scan-guard](https://github.com/konsvlac1/fmdx-scan-guard/blob/main/README.el.md).*
+*Το Scan Guard είναι ξεχωριστή λήψη: δείτε το [fmdx-scan-guard](https://github.com/konvlachos/fmdx-scan-guard/blob/main/README.el.md).*
 
 **Απεγκατάσταση:** τρέξτε την ίδια γραμμή εγκατάστασης με ` --uninstall` στο τέλος και κάντε επανεκκίνηση του FM-DX.
 
@@ -92,12 +92,12 @@ sudo node fmdx-plugins-main/install.js /home/pi/fm-dx-webserver ChatFilter
 
 **Windows** — σε παράθυρο `cmd`:
 ```
-curl -Ls -o "%TEMP%\fmdx-update.bat" https://raw.githubusercontent.com/konsvlac1/fmdx-plugins/main/updater/update-fm-dx-windows.el.bat && "%TEMP%\fmdx-update.bat"
+curl -Ls -o "%TEMP%\fmdx-update.bat" https://raw.githubusercontent.com/konvlachos/fmdx-plugins/main/updater/update-fm-dx-windows.el.bat && "%TEMP%\fmdx-update.bat"
 ```
 
 **Linux / Raspberry Pi** — σε ένα terminal:
 ```
-curl -Ls https://raw.githubusercontent.com/konsvlac1/fmdx-plugins/main/updater/update-fm-dx-linux.el.sh | bash
+curl -Ls https://raw.githubusercontent.com/konvlachos/fmdx-plugins/main/updater/update-fm-dx-linux.el.sh | bash
 ```
 
 Κρατάει το `config.json`, όλα τα πρόσθετα, τις ρυθμίσεις τους και τις συνδέσεις. Αν σας πει ότι χάθηκαν οι γραμμές των πρόσθετων, ανοίξτε το **Setup** και πατήστε **🔧 Fix it now** σε κάθε πρόσθετο.

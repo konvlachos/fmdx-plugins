@@ -29,12 +29,12 @@ You need **FM-DX Webserver 1.4** and about 5 minutes.
 Open a terminal and paste (change `/home/pi/fm-dx-webserver` to your FM-DX folder):
 ```
 cd ~
-wget -O konvlachos-plugins.zip https://github.com/konsvlac1/fmdx-plugins/archive/refs/heads/main.zip && unzip -o konvlachos-plugins.zip
+wget -O konvlachos-plugins.zip https://github.com/konvlachos/fmdx-plugins/archive/refs/heads/main.zip && unzip -o konvlachos-plugins.zip
 sudo node fmdx-plugins-main/install.js /home/pi/fm-dx-webserver
 ```
 
 ### Windows
-1. Download https://github.com/konsvlac1/fmdx-plugins/archive/refs/heads/main.zip
+1. Download https://github.com/konvlachos/fmdx-plugins/archive/refs/heads/main.zip
 2. Right-click the ZIP in **Downloads** → **Extract All…** → **Extract**.
 3. Press the **Windows key**, type **cmd**, press **Enter**, and type (change `C:\fm-dx-webserver` to your FM-DX folder):
 ```
@@ -78,7 +78,7 @@ sudo node fmdx-plugins-main/install.js /home/pi/fm-dx-webserver ChatFilter
 Then in **Setup → Plugins** tick only that plugin, press **Save**, and restart FM-DX.
 For two or more plugins, write their names with a space between them (e.g. `StationLog ChatFilter`).
 
-*Scan Guard is a separate download: see [fmdx-scan-guard](https://github.com/konsvlac1/fmdx-scan-guard).*
+*Scan Guard is a separate download: see [fmdx-scan-guard](https://github.com/konvlachos/fmdx-scan-guard).*
 
 To remove them: run the same install line with ` --uninstall` at the end, then restart FM-DX.
 
@@ -88,12 +88,12 @@ Update FM-DX Webserver to the latest version with **one command** — it stops t
 
 **Windows** — in a `cmd` window:
 ```
-curl -Ls -o "%TEMP%\fmdx-update.bat" https://raw.githubusercontent.com/konsvlac1/fmdx-plugins/main/updater/update-fm-dx-windows.bat && "%TEMP%\fmdx-update.bat"
+curl -Ls -o "%TEMP%\fmdx-update.bat" https://raw.githubusercontent.com/konvlachos/fmdx-plugins/main/updater/update-fm-dx-windows.bat && "%TEMP%\fmdx-update.bat"
 ```
 
 **Linux / Raspberry Pi** — in a terminal:
 ```
-curl -Ls https://raw.githubusercontent.com/konsvlac1/fmdx-plugins/main/updater/update-fm-dx-linux.sh | bash
+curl -Ls https://raw.githubusercontent.com/konvlachos/fmdx-plugins/main/updater/update-fm-dx-linux.sh | bash
 ```
 
 It keeps `config.json`, all plugins, plugin settings and logins. If it says the plugin hook lines were reset, open **Setup** and press **🔧 Fix it now** in each plugin.
