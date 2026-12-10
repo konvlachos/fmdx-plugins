@@ -111,7 +111,7 @@ function telegramCreds() {
         try {
             const c = fs.readFileSync(path.join(process.env.HOME || '/home/konvlachos', f), 'utf8');
             const token = (c.match(/^TELEGRAM_BOT_TOKEN=(.*)$/m) || [])[1], chat = (c.match(/^TELEGRAM_CHAT_ID=(.*)$/m) || [])[1];
-            if (token && chat) return { token: token.trim().replace(/^"|"$/g, ''), chat: chat.trim().replace(/^"|"$/g, '') };
+            if (token && chat) return { token: token.trim().replace(/^['"]|['"]$/g, ''), chat: chat.trim().replace(/^['"]|['"]$/g, '') };
         } catch (_) { /* next */ }
     }
     return null;
