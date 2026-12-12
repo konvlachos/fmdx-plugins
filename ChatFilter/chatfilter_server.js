@@ -18,7 +18,7 @@ const CONF = path.join(__dirname, '../../plugins_configs/chatfilter.json');
 const LOG = path.join(__dirname, '../../plugins_configs/chatfilter-log.json');
 const CHAT_JS = path.join(__dirname, '../../server/chat.js');
 const DEFAULTS = {
-    enabled: true, mode: 'block', words: [], filterAdmins: true, checkNicknames: true, blockRepeats: true,
+    enabled: true, mode: 'block', words: [], allow: [], filterAdmins: true, checkNicknames: true, blockRepeats: true,
     muteAfter: 3, muteMinutes: 10, blockLinks: true, allowSites: ['fmdx.org', 'fmlist.org', 'fmscan.org'],
     notice: 'Your message was not sent: please keep the chat friendly. / Το μήνυμα δεν στάλθηκε: παρακαλούμε, ευγένεια στο chat.',
     muted: {}
@@ -39,7 +39,10 @@ function saveLog() {
 let compiled = [];
 // the built-in bad words are always on and cannot be removed (only your own words can)
 const builtinOn = () => words.BUILTIN;
-const rebuild = () => { compiled = words.compile([...builtinOn(), ...conf.words]); };
+// Allowed words become "!word" exceptions, appended LAST so they override any bad-word match
+// (built-in or own) — e.g. allow "γεια" so it is not caught by the own stem "γκει*".
+const allowAsExceptions = () => (conf.allow || []).map(a => '!' + String(a).replace(/^!+/, ''));
+const rebuild = () => { compiled = words.compile([...builtinOn(), ...conf.words, ...allowAsExceptions()]); };
 rebuild();
 
 const stats = { since: Date.now(), checked: 0, blocked: 0, hidden: 0, links: 0, repeats: 0, mutes: 0 };
@@ -214,12 +217,25 @@ router.post('/chatfilter/settings', admin, (req, res) => {
         const w = b.remove.trim().toLowerCase();
         conf.words = conf.words.filter(x => x !== w);
     }
+    // Allowed words (never blocked): same one-at-a-time add/remove, plus a bulk array.
+    if (Array.isArray(b.allow)) conf.allow = tidy(b.allow);
+    let addAllowResult;
+    if (typeof b.addAllow === 'string' && b.addAllow.trim()) {
+        const w = b.addAllow.trim().toLowerCase().replace(/^!+/, '').slice(0, 60);
+        if (!w) addAllowResult = 'empty';
+        else if ((conf.allow || []).includes(w)) addAllowResult = 'exists';
+        else { conf.allow = [...(conf.allow || []), w]; addAllowResult = 'added'; }
+    }
+    if (typeof b.removeAllow === 'string' && b.removeAllow.trim()) {
+        const w = b.removeAllow.trim().toLowerCase();
+        conf.allow = (conf.allow || []).filter(x => x !== w);
+    }
     const site = x => String(x).trim().toLowerCase().replace(/^https?:\/\//, '').split(/[/:?#\s]/)[0].replace(/^www\./, '').slice(0, 100);
     if (typeof b.addSite === 'string' && site(b.addSite).includes('.') && !conf.allowSites.includes(site(b.addSite))) conf.allowSites.push(site(b.addSite));
     if (typeof b.removeSite === 'string') conf.allowSites = conf.allowSites.filter(x => x !== site(b.removeSite));
     saveConf();
     rebuild();
-    res.json({ ...adminData(), addResult });
+    res.json({ ...adminData(), addResult, addAllowResult });
 });
 router.post('/chatfilter/test', admin, (req, res) => {
     const text = String(body(req).text || '').slice(0, 500), r = words.check(text, compiled);

@@ -157,6 +157,10 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
             <div class="cf-addmsg" style="font-size:13px;min-height:18px;margin:0 0 4px 2px"></div>
             <h3>Your words (${s.words.length})</h3>
             <div class="cf-chips">${s.words.map(w => `<span class="cf-chip cf-mine">${esc(w)}<button data-remove="${esc(w)}" title="Remove">✕</button></span>`).join('') || '<span class="kv-empty">None yet.</span>'}</div>
+            <h3>✅ Allowed words (never blocked)</h3>
+            <p class="kv-sub">Words here are always let through, even if a built-in or own bad word would otherwise catch them — e.g. allow <code>γεια</code> (hello) so it is not caught by a stem like <code>γκει*</code>. Accents and capitals don't matter, and a Greek word also covers its Greeklish spelling.</p>
+            <div><input class="cf-allow" type="text" maxlength="60" placeholder="add an allowed word" style="width:220px;max-width:100%;padding:7px 12px;border-radius:10px;border:0;margin:0 6px 6px 0"><button data-act="addallow">➕ Add</button></div>
+            <div class="cf-chips">${(s.allow || []).map(w => `<span class="cf-chip cf-ok">${esc(w)}<button data-rmallow="${esc(w)}" title="Remove">✕</button></span>`).join('') || '<span class="kv-empty">None.</span>'}</div>
             <h3>🔒 Built-in bad words (${a.builtin.length}, always on)</h3>
             <div><button data-act="reveal">${shown ? '🙈 Hide words' : '👁 Show words'}</button></div>
             <div class="cf-chips${shown ? ' cf-shown' : ''}" style="margin-top:4px">${a.builtin.map(w => `<span class="cf-chip" style="padding-right:10px"><span class="cf-m">${esc(mask(w))}</span><span class="cf-r">${esc(w)}</span></span>`).join('')}</div>
@@ -189,6 +193,7 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
 .kv-box .cf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .kv-box .cf-chip { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 10px; border-radius: 14px; background: rgba(255,255,255,.08); font-size: 13px; }
 .kv-box .cf-chip.cf-mine { background: var(--color-4, #5a5); color: var(--color-main, #000); font-weight: 600; }
+.kv-box .cf-chip.cf-ok { background: rgba(90,180,255,.85); color: #002; font-weight: 600; }
 .kv-box .cf-chip.cf-off { opacity: .6; text-decoration: line-through; }
 .kv-box .cf-chip button { padding: 0 7px !important; margin: 0 !important; border-radius: 10px !important; background: transparent !important; color: inherit !important; font-size: 12px !important; }
 .kv-box .cf-chip button:hover { background: rgba(0,0,0,.25) !important; }
@@ -236,7 +241,11 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
                     } else if (b.dataset.act === 'addsite') {
                         const w = box.querySelector('.cf-site').value.trim();
                         if (w) run('/chatfilter/settings', { addSite: w });
-                    } else if (b.dataset.rmsite) run('/chatfilter/settings', { removeSite: b.dataset.rmsite });
+                    } else if (b.dataset.act === 'addallow') {
+                        const inp = box.querySelector('.cf-allow'), w = inp.value.trim();
+                        if (w) run('/chatfilter/settings', { addAllow: w }); else inp.focus();
+                    } else if (b.dataset.rmallow) run('/chatfilter/settings', { removeAllow: b.dataset.rmallow });
+                    else if (b.dataset.rmsite) run('/chatfilter/settings', { removeSite: b.dataset.rmsite });
                     else if (b.dataset.remove) run('/chatfilter/settings', { remove: b.dataset.remove });
 
                     else if (b.dataset.act === 'notice') run('/chatfilter/settings', { notice: box.querySelector('.cf-notice').value });
@@ -257,6 +266,7 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
                     if (e.key === 'Enter' && e.target.matches('.cf-test')) { e.preventDefault(); box.querySelector('[data-act="test"]').click(); }
                     if (e.key === 'Enter' && e.target.matches('.cf-site')) { e.preventDefault(); box.querySelector('[data-act="addsite"]').click(); }
                     if (e.key === 'Enter' && e.target.matches('.cf-add')) { e.preventDefault(); box.querySelector('[data-act="add"]').click(); }
+                    if (e.key === 'Enter' && e.target.matches('.cf-allow')) { e.preventDefault(); box.querySelector('[data-act="addallow"]').click(); }
                 });
             }
             try { render(box, await fetch('/chatfilter/admin', { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })); }
