@@ -12,10 +12,42 @@ const storage = require('../../server/storage');
 const { logInfo } = require('../../server/console');
 
 const CONF = path.join(__dirname, '../../plugins_configs/fairshare.json');
-const DEFAULTS = { enabled: true, turnSeconds: 120, maxTurnMinutes: 10, minListeners: 2 };
+const DEFAULTS = { enabled: true, turnSeconds: 120, maxTurnMinutes: 10, minListeners: 2,
+    logTunes: true, watch: ['87.9', '96.9', '104.3', '98.9', '102.3', '106.8'] };
 let conf = { ...DEFAULTS };
 try { conf = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(CONF, 'utf8')) }; } catch (_) { saveConf(); }
 function saveConf() { try { fs.mkdirSync(path.dirname(CONF), { recursive: true }); fs.writeFileSync(CONF, JSON.stringify(conf, null, 2)); } catch (_) { /* ignore */ } }
+
+// ---- Tune log: observe-only record of every tune command with the visitor's address + session,
+// so an admin can see WHO keeps tuning the receiver to given frequencies (e.g. ERT/ERA daily).
+// Kept in its own file so the settings file stays small. Never affects whether a tune is allowed.
+const TUNELOG = path.join(__dirname, '../../plugins_configs/fairshare-tunelog.json');
+const TUNE_CAP = 4000, TUNE_SAVE_MS = 20000, TUNE_DEDUPE_MS = 3000;
+let tuneLog = [];
+try { const j = JSON.parse(fs.readFileSync(TUNELOG, 'utf8')); if (Array.isArray(j.tunes)) tuneLog = j.tunes.slice(-TUNE_CAP); } catch (_) { /* first run */ }
+const mhzStr = v => { const n = Number(v); return isFinite(n) && n > 0 ? (Math.round(n * 10) / 10).toFixed(1) : null; };
+function normWatch() { const out = []; for (const x of (Array.isArray(conf.watch) ? conf.watch : [])) { const m = mhzStr(x); if (m && !out.includes(m)) out.push(m); } conf.watch = out.sort((a, b) => a - b); }
+normWatch();
+const isWatched = m => conf.watch.includes((Math.round(m * 10) / 10).toFixed(1));
+let tuneDirty = false;
+function saveTuneLog() { try { fs.mkdirSync(path.dirname(TUNELOG), { recursive: true }); fs.writeFileSync(TUNELOG + '.tmp', JSON.stringify({ tunes: tuneLog })); fs.renameSync(TUNELOG + '.tmp', TUNELOG); tuneDirty = false; } catch (_) { /* ignore */ } }
+const tuneSeen = {};   // dedupe key (session or ip) -> { m, t }  collapses a scanning burst to one entry
+function recordTune(req, kHz) {
+    const m = Math.round(kHz / 100) / 10;                 // kHz -> MHz, one decimal (96900 -> 96.9)
+    if (!isFinite(m) || m < 50 || m > 110) return;        // FM band sanity
+    const ip = visitorIp(req);
+    const sid = (req && req.sessionID) ? String(req.sessionID) : '';
+    const now = Date.now();
+    const key = sid || ip || '?';
+    const prev = tuneSeen[key];
+    if (prev && prev.m === m && (now - prev.t) < TUNE_DEDUPE_MS) { prev.t = now; return; }
+    tuneSeen[key] = { m, t: now };
+    tuneLog.push({ t: now, ip, sid: sid ? sid.slice(0, 8) : '', m });
+    if (tuneLog.length > TUNE_CAP) tuneLog.splice(0, tuneLog.length - TUNE_CAP);
+    tuneDirty = true;
+}
+const tuneTimer = setInterval(() => { try { const cut = Date.now() - 60000; for (const k of Object.keys(tuneSeen)) if (tuneSeen[k].t < cut) delete tuneSeen[k]; if (tuneDirty) saveTuneLog(); } catch (_) { } }, TUNE_SAVE_MS);
+if (tuneTimer.unref) tuneTimer.unref();
 
 let holder = null;                 // { id, ws, since, last }  id = browser session (cookie); ws = its live socket
 const waiting = new Map();         // session id -> last time a tune was held back
@@ -46,6 +78,7 @@ function turnLeft(now) {
 }
 
 function filter({ ws, request, command, isAdmin }) {
+    if (conf.logTunes && typeof command === 'string' && /^T\d{3,6}$/.test(command)) { try { recordTune(request, parseInt(command.slice(1), 10)); } catch (_) { /* never let logging break tuning */ } }
     if (!conf.enabled || !/^[TZ]/.test(command)) return true;
     const ip = visitorIp(request);
     if (isAdmin || isLocal(ip)) return true;                      // admin and own network: always
@@ -105,9 +138,27 @@ router.post('/fairshare/settings', admin, (req, res) => {
     if (q.turnSeconds !== undefined) conf.turnSeconds = Math.min(1800, Math.max(30, Number(q.turnSeconds) || DEFAULTS.turnSeconds));
     if (q.maxTurnMinutes !== undefined) conf.maxTurnMinutes = Math.min(120, Math.max(2, Number(q.maxTurnMinutes) || DEFAULTS.maxTurnMinutes));
     if (q.minListeners !== undefined) conf.minListeners = Math.min(1000, Math.max(2, Number(q.minListeners) || DEFAULTS.minListeners));
-    saveConf();
+    if (q.logTunes !== undefined) conf.logTunes = q.logTunes === 'true';
+    if (q.watch !== undefined) conf.watch = [...new Set(String(q.watch).split(',').map(mhzStr).filter(Boolean))];
+    normWatch(); saveConf();
     res.json({ settings: conf });
 });
+
+// Tune log for the admin: who has been tuning, and a summary of who tunes the watched frequencies.
+router.get('/fairshare/tunelog', admin, (req, res) => {
+    const recent = tuneLog.slice(-250).reverse().map(e => ({ t: e.t, ip: e.ip, sid: e.sid, m: e.m, w: isWatched(e.m) }));
+    const byIp = {};
+    for (const e of tuneLog) {
+        if (!isWatched(e.m) || isLocal(e.ip)) continue;
+        const g = byIp[e.ip] || (byIp[e.ip] = { ip: e.ip, count: 0, last: 0, freqs: {}, sids: {} });
+        g.count++; if (e.t > g.last) g.last = e.t; g.freqs[(Math.round(e.m * 10) / 10).toFixed(1)] = 1; if (e.sid) g.sids[e.sid] = 1;
+    }
+    const watchers = Object.values(byIp)
+        .map(g => ({ ip: g.ip, count: g.count, last: g.last, freqs: Object.keys(g.freqs).sort((a, b) => a - b), sessions: Object.keys(g.sids).length }))
+        .sort((a, b) => b.count - a.count).slice(0, 50);
+    res.set('Cache-Control', 'no-store').json({ logTunes: conf.logTunes, watch: conf.watch, total: tuneLog.length, recent, watchers });
+});
+router.post('/fairshare/tunelog/clear', admin, (req, res) => { tuneLog = []; for (const k of Object.keys(tuneSeen)) delete tuneSeen[k]; saveTuneLog(); res.json({ ok: true }); });
 
 // "Fix it now" in the Setup tab: adds the line to server/index.js (same as install.js)
 router.post('/fairshare/installhook', admin, (req, res) => {
@@ -121,4 +172,4 @@ router.post('/fairshare/installhook', admin, (req, res) => {
 });
 
 logInfo(`[Fair Tuner Sharing] active: ${conf.enabled ? 'on' : 'off'}, turn ${conf.turnSeconds} s (max ${conf.maxTurnMinutes} min) when ${conf.minListeners}+ listeners${hookInstalled() ? '' : ' - WARNING: the tuner line is missing in server/index.js: press "Fix it now" in Setup → Fair Tuner Sharing (or run install.js), then restart'}`);
-module.exports = { _test: { filter, setConf: c => { conf = { ...conf, ...c }; }, reset: () => { holder = null; waiting.clear(); } } };
+module.exports = { _test: { filter, setConf: c => { conf = { ...conf, ...c }; normWatch(); }, reset: () => { holder = null; waiting.clear(); tuneLog.length = 0; }, recordTune, isWatched, visitorIp, tuneLog: () => tuneLog } };

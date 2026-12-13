@@ -81,6 +81,39 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
 (function () {
     'use strict';
     const esc = window.fmdxEsc, api = window.fmdxApi;
+    const tl = { watchedOnly: false };
+    const ago = t => { if (!t) return ''; const s = Math.round((Date.now() - t) / 1000); if (s < 60) return s + 's ago'; const m = Math.round(s / 60); if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; return Math.round(h / 24) + ' d ago'; };
+    const fmt = t => { try { return new Date(t).toLocaleString(); } catch (_) { return ''; } };
+    function watchersTable(w) {
+        if (!w || !w.length) return '<div class="kv-empty">No one has tuned a watched frequency yet.</div>';
+        return '<table><thead><tr><th>Address</th><th>Tunes to watched freqs</th><th>Which</th><th>Sessions</th><th>Last</th></tr></thead><tbody>' +
+            w.map(r => `<tr><td style="font-family:monospace">${esc(r.ip)}</td><td><b>${r.count}</b></td><td style="color:#ffd24d;font-weight:700">${r.freqs.map(esc).join(', ')}</td><td>${r.sessions || '?'}</td><td title="${esc(fmt(r.last))}">${esc(ago(r.last))}</td></tr>`).join('') +
+            '</tbody></table>';
+    }
+    function recentTable(rows) {
+        rows = tl.watchedOnly ? rows.filter(r => r.w) : rows;
+        if (!rows.length) return '<div class="kv-empty">No tunes logged yet.</div>';
+        return '<table><thead><tr><th>Time</th><th>Freq</th><th>Address</th><th>Session</th></tr></thead><tbody>' +
+            rows.slice(0, 200).map(r => `<tr><td title="${esc(fmt(r.t))}">${esc(ago(r.t))}</td><td style="${r.w ? 'color:#ffd24d;font-weight:700' : ''}">${Number(r.m).toFixed(1)}${r.w ? ' ★' : ''}</td><td style="font-family:monospace">${esc(r.ip || '—')}</td><td style="opacity:.6">${esc(r.sid || '')}</td></tr>`).join('') +
+            '</tbody></table>';
+    }
+    function tuneLogSection(t) {
+        if (!t) return '<h3>Who\'s tuning</h3><div class="kv-empty">Tune log unavailable.</div>';
+        return `<h3>Who's tuning</h3>
+            <div><button data-set="logTunes" data-val="true" class="${t.logTunes ? 'kv-on' : ''}">✅ Logging on</button><button data-set="logTunes" data-val="false" class="${t.logTunes ? '' : 'kv-on'}">Off</button>
+              <span class="kv-sub"> ${t.total} tune${t.total === 1 ? '' : 's'} logged. Observe-only — it never blocks tuning.</span></div>
+            <h3>Watched-frequency tuners</h3>
+            <div class="kv-sub">Who tuned one of the watched frequencies (external addresses only), most active first.</div>
+            ${watchersTable(t.watchers)}
+            <h3>Watched frequencies</h3>
+            <div><input type="text" class="fs-watch" value="${esc((t.watch || []).join(', '))}" placeholder="87.9, 96.9, 104.3" style="width:min(420px,70vw);padding:7px 10px;border-radius:10px;border:0;margin:0 8px 6px 0">
+              <button data-act="savewatch">Save</button>
+              <span class="kv-sub">MHz, comma-separated — flagged ★ below and drive the summary above.</span></div>
+            <h3>Recent tunes</h3>
+            <div><button data-act="watchedonly" class="${tl.watchedOnly ? 'kv-on' : ''}">${tl.watchedOnly ? 'Showing: watched only' : 'Showing: all'}</button>
+              <button data-act="cleartunes">Clear tune log</button></div>
+            ${recentTable(t.recent)}`;
+    }
 
     // ---------- main page ----------
     function mainPage() {
@@ -155,8 +188,9 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
 
     // ---------- Setup page ----------
     async function load(box) {
-        let a;
+        let a, t = null;
         try { a = await api('GET', '/fairshare/admin'); } catch (e) { box.innerHTML = `<div class="kv-empty">Could not load Fair Tuner Sharing (${esc(e.message)}).</div>`; return; }
+        try { t = await api('GET', '/fairshare/tunelog'); } catch (_) { /* older server: section hidden */ }
         const s = a.settings;
         const opt = (name, values, cur, fmt) => values.map(v => `<button data-set="${name}" data-val="${v}" class="${String(v) === String(cur) ? 'kv-on' : ''}">${fmt(v)}</button>`).join('');
         // A custom value next to the quick choices: number box + Set (shown in the unit the admin thinks in)
@@ -181,7 +215,8 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
             <div class="kv-cards"><div class="kv-card"><b>${a.listeners}</b>listening now</div>
               <div class="kv-card"><b>${a.stats.turns}</b>turns given</div>
               <div class="kv-card"><b>${a.stats.heldBack}</b>tunes held back</div>
-              <div class="kv-card"><b>${a.turnNow ? Math.ceil(a.turnNow.secondsLeft / 60) + ' min' : '–'}</b>current turn left</div></div>`;
+              <div class="kv-card"><b>${a.turnNow ? Math.ceil(a.turnNow.secondsLeft / 60) + ' min' : '–'}</b>current turn left</div></div>
+            ${t ? tuneLogSection(t) : ''}`;
     }
 
     function setupPage() {
@@ -206,6 +241,13 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
                         api('POST', '/fairshare/installhook').then(() => load(box)).catch(err => alert('Fair Tuner Sharing: ' + err.message));
                         return;
                     }
+                    if (b.dataset.act === 'savewatch') {
+                        const el = box.querySelector('input.fs-watch');
+                        api('POST', '/fairshare/settings?watch=' + encodeURIComponent(el ? el.value : '')).then(() => load(box)).catch(err => alert('Fair Tuner Sharing: ' + err.message));
+                        return;
+                    }
+                    if (b.dataset.act === 'watchedonly') { tl.watchedOnly = !tl.watchedOnly; load(box); return; }
+                    if (b.dataset.act === 'cleartunes') { if (!confirm('Clear the whole tune log?')) return; api('POST', '/fairshare/tunelog/clear').then(() => load(box)).catch(err => alert('Fair Tuner Sharing: ' + err.message)); return; }
                     if (b.dataset.custom) fromBox(b.dataset.custom); else send(b.dataset.set, b.dataset.val);
                 });
                 // Enter in a number box = Set (and keep FM-DX from seeing the key)
@@ -217,6 +259,11 @@ window.fmdxApi = window.fmdxApi || (async (method, url) => {
                 });
             }
             load(box);
+            if (box._fsTimer) clearInterval(box._fsTimer);
+            box._fsTimer = setInterval(() => {
+                const typing = document.activeElement && document.activeElement.classList && (document.activeElement.classList.contains('fs-watch') || document.activeElement.classList.contains('kv-num'));
+                if (!document.hidden && box.offsetParent !== null && !typing) load(box);
+            }, 15000);
         } });
     }
 
